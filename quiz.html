@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Quiz Show & Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: white; overflow-x: hidden; }
+        .quiz-gradient { background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%); }
+        .card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .team-active { border: 4px solid #f59e0b; box-shadow: 0 0 20px #f59e0b; transform: scale(1.05); }
+        .option-selected { border-color: #f59e0b !important; background: rgba(245, 158, 11, 0.2) !important; }
+        .btn-hover { transition: all 0.2s; }
+        .btn-hover:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .scroll-custom::-webkit-scrollbar { width: 6px; }
+        .scroll-custom::-webkit-scrollbar-track { background: transparent; }
+        .scroll-custom::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        input, textarea, select { background: #0f172a !important; border: 1px solid #334155 !important; color: white !important; }
+        .tab-active { border-bottom: 3px solid #f59e0b; color: #f59e0b; }
+        .progress-bar-fill { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        .round-toggle:checked + div { border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+    </style>
+</head>
+<body class="quiz-gradient min-h-screen">
+
+<div id="app" class="max-w-6xl mx-auto p-4 md:p-8">
+    <!-- Header Controls -->
+    <div class="flex justify-between items-center mb-6">
+        <div class="text-amber-500 font-black tracking-tighter text-2xl">QUIZ MASTER PRO</div>
+        <div class="flex gap-2">
+            <button onclick="quiz.triggerReset()" class="bg-red-600/20 hover:bg-red-600/40 text-red-500 px-4 py-2 rounded-lg text-xs font-bold border border-red-500/30 transition-all">
+                RESET SYSTEM
+            </button>
+            <button onclick="quiz.toggleFullscreen()" class="bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg text-xs font-bold border border-white/10 transition-all">
+                ⛶ FULLSCREEN
+            </button>
+        </div>
+    </div>
+
+    <!-- 1. Start Screen -->
+    <div id="start-screen" class="hidden flex flex-col items-center justify-center min-h-[60vh]">
+        <div class="card p-10 rounded-3xl text-center max-w-lg w-full shadow-2xl">
+            <h1 class="text-4xl font-extrabold mb-6 text-amber-500 uppercase tracking-widest">Main Menu</h1>
+            <div class="flex flex-col gap-4">
+                <input type="file" id="json-input" class="hidden" accept=".json">
+                <label for="json-input" class="bg-amber-600 hover:bg-amber-500 px-8 py-5 rounded-2xl font-bold cursor-pointer transition-all uppercase tracking-wider text-sm shadow-lg text-white">
+                    Upload Existing Quiz (.json)
+                </label>
+                <button onclick="quiz.showScreen('design-config-screen')" class="bg-slate-800 hover:bg-slate-700 px-8 py-5 rounded-2xl font-bold transition-all uppercase tracking-wider text-sm border border-white/10 shadow-lg">
+                    Design New Quiz
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Post-Upload Screen -->
+    <div id="post-upload-screen" class="hidden flex flex-col items-center justify-center min-h-[60vh]">
+        <div class="card p-10 rounded-3xl text-center max-w-lg w-full shadow-2xl border-2 border-amber-500/30">
+            <div class="text-5xl mb-4">📄</div>
+            <h1 class="text-3xl font-black mb-2 text-white uppercase">Quiz Loaded</h1>
+            <p id="loaded-info" class="text-slate-400 mb-8 font-mono text-xs uppercase tracking-widest"></p>
+            <div class="grid grid-cols-1 gap-4">
+                <button onclick="quiz.startInstructions()" class="bg-green-600 hover:bg-green-500 py-5 rounded-2xl font-black uppercase text-lg shadow-xl shadow-green-900/20">Launch Quiz Now</button>
+                <button onclick="quiz.enterEditor()" class="bg-slate-800 hover:bg-slate-700 py-4 rounded-2xl font-bold uppercase border border-white/10">Edit Questions</button>
+                <button onclick="quiz.showScreen('start-screen')" class="text-slate-500 hover:text-white text-xs font-bold py-2">Back to Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Design Config Screen -->
+    <div id="design-config-screen" class="hidden flex flex-col items-center justify-center min-h-[80vh]">
+        <div class="card p-10 rounded-3xl max-w-4xl w-full shadow-2xl">
+            <h2 class="text-3xl font-black mb-2 text-amber-500 uppercase tracking-wider italic">Step 1: Configuration</h2>
+            <p class="text-slate-400 text-sm mb-8 uppercase tracking-widest">Select teams and enable desired rounds</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Left: Team Settings -->
+                <div class="space-y-6 md:col-span-1">
+                    <div class="p-6 bg-slate-900/50 rounded-2xl border border-white/5">
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Number of Teams</label>
+                        <input type="number" id="design-teams" value="4" min="2" max="10" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 focus:border-amber-500 outline-none">
+                    </div>
+                    <button onclick="quiz.generateTemplate()" class="w-full bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 border border-blue-500/30 py-4 rounded-xl font-bold uppercase text-[10px]">Download Template</button>
+                    <button onclick="quiz.showScreen('start-screen')" class="w-full bg-slate-800 hover:bg-slate-700 py-4 rounded-xl font-bold uppercase text-[10px] text-slate-400 border border-white/5">Back</button>
+                </div>
+
+                <!-- Right: Round Selection -->
+                <div class="md:col-span-2 space-y-4 max-h-[50vh] overflow-y-auto pr-2 scroll-custom">
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Enabled Rounds & Volume</label>
+                    
+                    <div id="round-selector-list" class="space-y-3">
+                        <!-- Round items injected dynamically in init() -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-white/5">
+                <button onclick="quiz.initializeCreator()" class="w-full bg-amber-600 hover:bg-amber-500 py-5 rounded-2xl font-black uppercase text-xl shadow-xl shadow-amber-900/20 transition-all">Next: Editor GUI</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Creator Editor Screen -->
+    <div id="creator-screen" class="hidden">
+        <div class="flex flex-col gap-6">
+            <div class="card p-4 rounded-2xl flex flex-wrap justify-between items-center gap-4 border-b-2 border-amber-500">
+                <div class="flex items-center gap-6 overflow-x-auto scroll-custom pb-1">
+                    <h2 class="text-xl font-black text-white uppercase tracking-tighter mr-4 whitespace-nowrap">Quiz Editor</h2>
+                    <nav id="editor-round-tabs" class="flex gap-4">
+                        <!-- Tabs injected dynamically -->
+                    </nav>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="quiz.triggerCreatorReset()" class="bg-red-600/20 hover:bg-red-600/40 text-red-500 px-4 py-2 rounded-xl text-xs font-bold uppercase border border-red-500/30 transition-all">Reset Editor</button>
+                    <button onclick="quiz.downloadJson()" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider">Download JSON</button>
+                    <button onclick="quiz.startInstructions()" class="bg-green-600 hover:bg-green-500 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider text-nowrap">Play Quiz</button>
+                    <button onclick="quiz.showScreen('start-screen')" class="bg-slate-800 hover:bg-red-900 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all">Exit</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Question Selector -->
+                <div class="lg:col-span-1 card p-6 rounded-3xl max-h-[70vh] overflow-y-auto scroll-custom">
+                    <h3 id="editor-round-name" class="text-xs font-black text-amber-500 uppercase mb-4 tracking-widest uppercase">Questions</h3>
+                    <div id="editor-question-list" class="flex flex-col gap-2"></div>
+                </div>
+
+                <!-- Edit Form -->
+                <div class="lg:col-span-3 card p-8 rounded-3xl min-h-[60vh]">
+                    <div id="editor-form" class="space-y-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 id="editor-current-label" class="text-2xl font-bold text-white tracking-tight">Question #1</h4>
+                            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]" id="editor-type-label">Multiple Choice</div>
+                        </div>
+
+                        <div id="editor-question-fields" class="space-y-6">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Question Text</label>
+                                <textarea id="edit-text" oninput="quiz.updateQuestionData()" rows="3" class="w-full bg-slate-900 border border-white/10 rounded-2xl px-5 py-4 focus:border-amber-500 outline-none text-lg font-medium"></textarea>
+                            </div>
+
+                            <div id="editor-options-zone-container">
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest">Answer Choices</label>
+                                    <div id="editor-choice-controls" class="hidden flex gap-2">
+                                        <button onclick="quiz.addEditorChoice()" class="bg-green-600 hover:bg-green-500 px-2 py-1 rounded text-[10px] font-black uppercase">+ Add Step</button>
+                                    </div>
+                                </div>
+                                <div id="editor-options-zone" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Safety Fact / Reason (Optional)</label>
+                                    <textarea id="edit-reason" oninput="quiz.updateQuestionData()" rows="2" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm italic"></textarea>
+                                </div>
+                                <div id="editor-image-zone">
+                                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Image URL or Local Preview</label>
+                                    <input type="text" id="edit-image-url" oninput="quiz.updateQuestionData()" placeholder="https://..." class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm mb-2">
+                                    <input type="file" id="edit-image-file" onchange="quiz.handleEditorImage(event)" class="text-[10px] text-slate-500 file:mr-4 file:py-1 file:px-2 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-amber-600 file:text-white hover:file:bg-amber-500 cursor-pointer">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="editor-script-fields" class="hidden space-y-6">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 italic">Global Moderator Script</label>
+                                <textarea id="edit-script-text" oninput="quiz.updateScriptData()" rows="10" placeholder="Welcome everyone..." class="w-full bg-slate-900 border border-white/10 rounded-2xl px-5 py-4 focus:border-amber-500 outline-none text-lg italic font-serif"></textarea>
+                            </div>
+                        </div>
+
+                        <div id="editor-nav-btns" class="flex justify-between pt-6 border-t border-white/5">
+                            <button onclick="quiz.prevEditorQuestion()" class="text-slate-400 hover:text-white font-bold flex items-center gap-2">← Previous</button>
+                            <button onclick="quiz.nextEditorQuestion()" class="bg-amber-600 hover:bg-amber-500 px-8 py-3 rounded-xl font-bold uppercase shadow-lg">Next Question →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Quiz Screens -->
+    <div id="instructions-screen" class="hidden card p-8 rounded-3xl max-h-[85vh] overflow-y-auto scroll-custom">
+        <div class="border-b border-white/10 pb-6 mb-8 text-center">
+            <h2 class="text-xs font-black text-amber-500 uppercase tracking-[0.3em] mb-2">Moderator Script</h2>
+            <p id="script-text" class="text-xl italic text-slate-300 leading-relaxed font-serif max-w-3xl mx-auto"></p>
+        </div>
+        <h2 class="text-2xl font-black mb-6 text-white uppercase tracking-wider text-center">Quiz Rules & Scoring</h2>
+        <div id="rules-content" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-slate-200 mb-10"></div>
+        <button onclick="quiz.start()" class="bg-green-600 hover:bg-green-500 w-full py-5 rounded-xl font-bold text-2xl uppercase tracking-widest transition-all">Start Quiz</button>
+    </div>
+
+    <div id="round-intro-screen" class="hidden flex flex-col items-center justify-center min-h-[60vh]">
+        <div class="text-center w-full max-w-3xl">
+            <h1 id="round-title" class="text-7xl font-black text-amber-500 mb-4 italic uppercase tracking-tighter">ROUND 1</h1>
+            <h2 id="round-name-display" class="text-3xl font-semibold mb-10 text-white uppercase tracking-widest border-b border-amber-500/30 pb-4 inline-block px-12"></h2>
+            <div id="round-rules-container" class="grid grid-cols-1 gap-4 text-left mb-12"></div>
+            <button onclick="quiz.nextQuestion()" class="bg-blue-600 hover:bg-blue-500 px-16 py-5 rounded-full font-bold text-2xl uppercase tracking-widest shadow-xl">Start Round</button>
+        </div>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <!-- Global Progress Bar -->
+        <div class="mb-4 h-2 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
+            <div id="global-progress-bar" class="progress-bar-fill h-full bg-amber-500 shadow-[0_0_10px_#f59e0b]" style="width: 0%"></div>
+        </div>
+
+        <div id="team-container" class="grid gap-4 mb-8"></div>
+        <div class="card p-8 rounded-3xl min-h-[400px] flex flex-col relative shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <span id="question-index" class="text-amber-500 font-bold tracking-widest uppercase text-sm">Question 1 / 12</span>
+                <span id="turn-context" class="bg-slate-700 px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border border-white/10">Standard Turn</span>
+            </div>
+            <div id="question-content" class="flex-grow">
+                <h3 id="question-text" class="text-2xl md:text-4xl font-bold leading-tight mb-8"></h3>
+                <div id="live-pic-container" class="hidden mb-10 flex justify-center">
+                    <img id="question-image" src="" alt="Question Image" class="max-h-80 rounded-2xl shadow-2xl border-4 border-slate-600">
+                </div>
+                <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                <div id="sorting-container" class="hidden space-y-4">
+                    <div id="sorting-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+                    <div id="sorting-preview" class="flex flex-wrap gap-3 p-6 bg-slate-900/50 rounded-2xl min-h-[100px] border-2 border-dashed border-white/10"></div>
+                </div>
+            </div>
+            <div class="mt-10 flex flex-col md:flex-row gap-4">
+                <button id="pass-btn" onclick="quiz.handlePass()" class="flex-1 bg-slate-700 hover:bg-slate-600 py-4 rounded-xl font-bold uppercase border border-white/10">Pass Question</button>
+                <button id="confirm-btn" onclick="quiz.confirmSelection()" class="hidden flex-1 bg-amber-600 hover:bg-amber-500 py-4 rounded-xl font-bold uppercase animate-bounce text-xl shadow-xl">Confirm Selection</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="feedback-modal" class="hidden fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50">
+        <div class="card p-10 rounded-3xl max-w-xl w-full text-center border-2 border-white/10">
+            <div id="feedback-icon" class="text-8xl mb-4">✅</div>
+            <h2 id="feedback-status" class="text-5xl font-black mb-2 uppercase">Correct</h2>
+            <p id="feedback-points" class="text-2xl text-amber-500 font-bold mb-4">+10 Points</p>
+            <div id="correct-reveal-box" class="hidden mb-6 p-6 border-2 border-green-500/30 bg-green-500/10 rounded-2xl text-left">
+                <h4 class="text-xs font-black text-green-400 uppercase tracking-widest mb-1">The Solution:</h4>
+                <p id="correct-answer-text" class="text-2xl font-bold text-white"></p>
+            </div>
+            <div id="explanation-box" class="hidden bg-slate-800/80 p-6 rounded-2xl text-left mb-10 border border-white/10">
+                <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-1">Safety Fact:</h4>
+                <p id="feedback-reason" class="text-slate-200 italic leading-relaxed"></p>
+            </div>
+            <button onclick="quiz.closeFeedback()" class="bg-blue-600 hover:bg-blue-500 w-full py-5 rounded-xl font-bold text-2xl uppercase tracking-widest transition-all">Next Question</button>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-black/90 flex items-center justify-center p-4 z-[100]">
+        <div class="card p-10 rounded-3xl max-w-sm w-full text-center border-2 border-red-500/20 shadow-2xl">
+            <div class="text-5xl mb-4">⚠️</div>
+            <h3 id="confirm-title" class="text-2xl font-black mb-2 uppercase text-white">Are you sure?</h3>
+            <p id="confirm-msg" class="text-slate-400 text-sm mb-8 leading-relaxed"></p>
+            <div class="flex flex-col gap-3">
+                <button id="confirm-yes-btn" class="w-full bg-red-600 hover:bg-red-500 py-4 rounded-xl font-black uppercase text-sm tracking-widest shadow-xl shadow-red-900/20 transition-all">Yes, Proceed</button>
+                <button onclick="quiz.hideConfirm()" class="w-full bg-slate-800 hover:bg-slate-700 py-4 rounded-xl font-bold uppercase text-xs text-slate-400 border border-white/5 transition-all">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="round-stats-screen" class="hidden card p-8 rounded-3xl">
+        <h2 class="text-4xl font-black mb-10 text-amber-500 text-center uppercase tracking-[0.2em]">Round Summary</h2>
+        <div id="round-scores-container" class="grid gap-6 mb-12"></div>
+        <button id="next-round-btn" onclick="quiz.enterNextRound()" class="bg-amber-600 hover:bg-amber-500 w-full py-5 rounded-xl font-bold text-2xl uppercase shadow-xl transition-all">Next Step</button>
+    </div>
+
+    <div id="winner-screen" class="hidden flex flex-col items-center justify-center min-h-[80vh]">
+        <div class="text-center card p-16 rounded-[4rem] border-4 border-amber-500 shadow-2xl max-w-3xl w-full">
+            <div class="text-9xl mb-8">🏆</div>
+            <h1 class="text-4xl font-bold mb-2 uppercase text-slate-400 tracking-widest">Champions</h1>
+            <h2 id="winner-team" class="text-7xl font-black text-amber-500 mb-12 uppercase">TEAM 1</h2>
+            <div id="final-leaderboard" class="space-y-4 mb-12 w-full"></div>
+            <button onclick="quiz.triggerReset()" class="bg-red-600/20 hover:bg-red-600/40 text-red-500 px-10 py-4 rounded-xl font-bold uppercase border border-red-500/30 transition-all">Reset System</button>
+        </div>
+    </div>
+</div>
+
+<!-- Team Card Template -->
+<template id="team-card-template">
+    <div class="team-card card p-4 rounded-2xl text-center border border-white/10 transition-all">
+        <div class="flex justify-between items-start mb-1">
+            <span class="turn-indicator hidden text-amber-500 text-[10px] font-black animate-pulse uppercase tracking-tighter">● ACTIVE</span>
+            <span class="text-[10px] font-black text-slate-500 uppercase">TEAM {ID}</span>
+        </div>
+        <div class="score-display text-2xl font-black text-white leading-none mb-1">0</div>
+        <div class="remaining-q text-[9px] font-bold text-amber-500/60 uppercase tracking-widest">0 LEFT</div>
+    </div>
+</template>
+
+<script>
+    class QuizApp {
+        constructor() {
+            this.state = null;
+            this.editor = { round: -1, question: 0 };
+            this.confirmCallback = null;
+            
+            // Central Registry for all potential Round Types
+            this.roundRegistry = [
+                { id: 'mcq', name: 'Foundation', type: 'mcq', desc: 'Core safety rule multiple choice.', options: 4 },
+                { id: 'tf', name: 'Speed Trap', type: 'tf', desc: 'Rapid-fire True or False questions.', options: 2 },
+                { id: 'visual', name: 'Visual Awareness', type: 'mcq', desc: 'Identify hazards or icons from pictures.', options: 4, needsImage: true },
+                { id: 'sort', name: 'Process Mastery', type: 'sort', desc: 'Sequence steps for safety procedures.', options: 4 },
+                { id: 'acronym', name: 'Acronym Decoder', type: 'mcq', desc: 'Identify full terms for abbreviations.', options: 4 },
+                { id: 'priority', name: 'Crisis Response', type: 'mcq', desc: 'Identify the absolute first priority action.', options: 4 }
+            ];
+
+            this.defaultState = {
+                questions: {
+                    config: { numTeams: 4, rounds: [] }, // rounds stores metadata for enabled rounds
+                    moderatorScript: "",
+                    data: [] // indexed by round sequence
+                },
+                scores: [], roundScores: [], wrongCount: [],
+                currentRound: 0, currentQuestion: 0, currentTeam: 0, 
+                activeTeam: 0, turnType: 'standard', answersUsed: [], 
+                currentSorted: [], selectedChoice: null, status: 'loading',
+                shuffledOptions: [] 
+            };
+
+            this.init();
+        }
+
+        init() {
+            const saved = localStorage.getItem('quiz_save_data_v2');
+            if (saved) {
+                this.state = JSON.parse(saved);
+                this.renderByState();
+            } else {
+                this.softReset();
+            }
+            this.renderConfigList();
+            document.getElementById('json-input').addEventListener('change', (e) => this.handleFileUpload(e));
+            document.getElementById('confirm-yes-btn').onclick = () => { if (this.confirmCallback) this.confirmCallback(); this.hideConfirm(); };
+        }
+
+        save() { localStorage.setItem('quiz_save_data_v2', JSON.stringify(this.state)); }
+
+        softReset() {
+            this.state = JSON.parse(JSON.stringify(this.defaultState));
+            this.state.status = 'start';
+            this.showScreen('start-screen');
+        }
+
+        showConfirm(title, msg, callback) {
+            document.getElementById('confirm-title').innerText = title;
+            document.getElementById('confirm-msg').innerText = msg;
+            this.confirmCallback = callback;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        hideConfirm() { document.getElementById('confirm-modal').classList.add('hidden'); this.confirmCallback = null; }
+
+        triggerReset() {
+            this.showConfirm("Reset System", "Wipe all scores and return to menu?", () => {
+                localStorage.removeItem('quiz_save_data_v2');
+                this.softReset();
+                document.getElementById('feedback-modal').classList.add('hidden');
+            });
+        }
+
+        triggerCreatorReset() {
+            this.showConfirm("Reset Editor", "Wipe all current question data?", () => {
+                this.state.questions.data = this.state.questions.config.rounds.map(r => this.createEmptyBatch(this.state.questions.config.numTeams * r.qpt, r.type));
+                this.editor = { round: -1, question: 0 };
+                this.save();
+                this.renderEditor();
+            });
+        }
+
+        renderConfigList() {
+            const list = document.getElementById('round-selector-list');
+            list.innerHTML = this.roundRegistry.map((r, i) => `
+                <label class="relative flex items-center p-4 card rounded-2xl border-2 border-white/5 cursor-pointer transition-all group">
+                    <input type="checkbox" id="check-${r.id}" class="round-toggle hidden" checked>
+                    <div class="absolute inset-0 rounded-2xl pointer-events-none border-2 border-transparent transition-all"></div>
+                    <div class="flex-grow">
+                        <div class="text-xs font-black text-amber-500 uppercase tracking-tighter">${r.name}</div>
+                        <div class="text-[10px] text-slate-500">${r.desc}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[9px] font-black text-slate-500 uppercase mr-1 text-nowrap">Q per team</span>
+                        <input type="number" id="qpt-${r.id}" value="2" min="1" class="w-12 bg-slate-900 border border-white/10 rounded-lg px-2 py-1 text-center text-xs">
+                    </div>
+                </label>
+            `).join('');
+        }
+
+        showScreen(id) {
+            ['start-screen', 'post-upload-screen', 'design-config-screen', 'creator-screen', 'instructions-screen', 'round-intro-screen', 'quiz-screen', 'round-stats-screen', 'winner-screen'].forEach(s => document.getElementById(s)?.classList.add('hidden'));
+            document.getElementById(id)?.classList.remove('hidden');
+        }
+
+        shuffleArray(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    this.state.questions = data;
+                    this.state.scores = new Array(data.config.numTeams).fill(0);
+                    this.state.roundScores = new Array(data.config.numTeams).fill(0);
+                    this.state.wrongCount = new Array(data.config.numTeams).fill(0);
+                    document.getElementById('loaded-info').innerText = `${data.config.numTeams} TEAMS | ${data.config.rounds.length} ROUNDS`;
+                    this.showScreen('post-upload-screen');
+                } catch (err) { alert("Invalid JSON."); }
+            };
+            reader.readAsText(file);
+        }
+
+        initializeCreator() {
+            const numTeams = parseInt(document.getElementById('design-teams').value) || 4;
+            const activeRounds = [];
+            this.roundRegistry.forEach(r => {
+                const checked = document.getElementById(`check-${r.id}`).checked;
+                const qpt = parseInt(document.getElementById(`qpt-${r.id}`).value) || 1;
+                if (checked) activeRounds.push({ ...r, qpt });
+            });
+
+            if (activeRounds.length === 0) { alert("Select at least one round."); return; }
+
+            this.state.questions = {
+                config: { numTeams, rounds: activeRounds },
+                moderatorScript: `Welcome to the Life Saving Rules Quiz! We have ${numTeams} teams ready to compete. Let's begin!`,
+                data: activeRounds.map(r => this.createEmptyBatch(numTeams * r.qpt, r.type))
+            };
+            this.state.scores = new Array(numTeams).fill(0);
+            this.state.roundScores = new Array(numTeams).fill(0);
+            this.state.wrongCount = new Array(numTeams).fill(0);
+            this.enterEditor();
+        }
+
+        generateTemplate() {
+            const numTeams = parseInt(document.getElementById('design-teams').value) || 4;
+            const rounds = this.roundRegistry.map(r => ({ ...r, qpt: 2 }));
+            const template = {
+                config: { numTeams, rounds },
+                moderatorScript: "Enter welcome script here.",
+                data: rounds.map(r => this.createEmptyBatch(numTeams * 2, r.type))
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(template, null, 2));
+            const dl = document.createElement('a');
+            dl.setAttribute("href", dataStr);
+            dl.setAttribute("download", "quiz_template.json");
+            dl.click();
+        }
+
+        createEmptyBatch(n, type) {
+            return Array.from({ length: n }, () => ({
+                text: "",
+                options: type === 'tf' ? ["True", "False"] : (type === 'sort' ? ["Step 1", "Step 2", "Step 3", "Step 4"] : ["", "", "", ""]),
+                answer: type === 'sort' ? [0, 1, 2, 3] : 0,
+                reason: "",
+                image: ""
+            }));
+        }
+
+        enterEditor() {
+            this.editor = { round: -1, question: 0 };
+            this.renderEditor();
+            this.showScreen('creator-screen');
+        }
+
+        renderEditor() {
+            const tabs = document.getElementById('editor-round-tabs');
+            tabs.innerHTML = `<button onclick="quiz.setEditorRound(-1)" class="px-3 py-1 text-xs font-bold uppercase ${this.editor.round === -1 ? 'tab-active' : 'text-slate-500'}">Script</button>`;
+            this.state.questions.config.rounds.forEach((r, idx) => {
+                tabs.innerHTML += `<button onclick="quiz.setEditorRound(${idx})" class="px-3 py-1 text-xs font-bold uppercase whitespace-nowrap ${this.editor.round === idx ? 'tab-active' : 'text-slate-500'}">${r.name}</button>`;
+            });
+
+            const qFields = document.getElementById('editor-question-fields');
+            const sFields = document.getElementById('editor-script-fields');
+            const navBtns = document.getElementById('editor-nav-btns');
+            const roundTitle = document.getElementById('editor-round-name');
+
+            if (this.editor.round === -1) {
+                qFields.classList.add('hidden'); sFields.classList.remove('hidden'); navBtns.classList.add('hidden');
+                roundTitle.innerText = "INTRO SCRIPT";
+                document.getElementById('editor-current-label').innerText = "Moderator Opening";
+                document.getElementById('editor-type-label').innerText = "General Settings";
+                document.getElementById('edit-script-text').value = this.state.questions.moderatorScript;
+                document.getElementById('editor-question-list').innerHTML = `<div class="p-4 text-xs text-slate-500 italic">Global script used in the instructions screen.</div>`;
+            } else {
+                qFields.classList.remove('hidden'); sFields.classList.add('hidden'); navBtns.classList.remove('hidden');
+                const round = this.state.questions.config.rounds[this.editor.round];
+                const questions = this.state.questions.data[this.editor.round];
+                const q = questions[this.editor.question];
+                roundTitle.innerText = `${round.name} QUESTIONS`;
+                
+                const list = document.getElementById('editor-question-list');
+                list.innerHTML = questions.map((item, idx) => `
+                    <button onclick="quiz.setEditorQuestion(${idx})" class="w-full text-left px-4 py-3 rounded-xl text-[10px] font-bold border ${this.editor.question === idx ? 'bg-amber-600 border-amber-500' : 'bg-slate-800 border-white/5 text-slate-400'}">
+                        Q${idx+1}: ${item.text ? item.text.substring(0,12)+'...' : 'Empty'}
+                    </button>
+                `).join('');
+
+                document.getElementById('editor-current-label').innerText = `Question #${this.editor.question + 1}`;
+                document.getElementById('editor-type-label').innerText = round.type.toUpperCase();
+                document.getElementById('edit-text').value = q.text;
+                document.getElementById('edit-reason').value = q.reason;
+                document.getElementById('edit-image-url').value = q.image;
+                
+                const oz = document.getElementById('editor-options-zone');
+                const ctrl = document.getElementById('editor-choice-controls');
+                oz.innerHTML = ''; ctrl.classList.add('hidden');
+                
+                if (round.type === 'sort') {
+                    ctrl.classList.remove('hidden');
+                    q.options.forEach((opt, idx) => {
+                        oz.innerHTML += `<div class="flex items-center gap-2 p-3 bg-slate-900 rounded-xl">
+                            <span class="text-amber-500 font-bold w-6 text-xs">${idx+1}</span>
+                            <input type="text" value="${opt}" oninput="quiz.updateEditorOption(${idx}, this.value)" class="flex-grow bg-transparent text-sm">
+                            <button onclick="quiz.removeEditorChoice(${idx})" class="text-red-500 text-xl font-black px-2">×</button>
+                        </div>`;
+                    });
+                } else if (round.type === 'tf') {
+                    ["True", "False"].forEach((opt, idx) => {
+                        const isC = q.answer === idx;
+                        oz.innerHTML += `<button onclick="quiz.setEditorAnswer(${idx})" class="p-6 rounded-2xl border-2 font-bold ${isC ? 'border-green-500 bg-green-500/10' : 'border-white/10 bg-white/5'}">${opt}</button>`;
+                    });
+                } else {
+                    q.options.forEach((opt, idx) => {
+                        const isC = q.answer === idx;
+                        oz.innerHTML += `<div class="flex items-center gap-2 p-3 bg-slate-900 rounded-xl border-2 ${isC ? 'border-green-500' : 'border-transparent'}">
+                            <button onclick="quiz.setEditorAnswer(${idx})" class="w-8 h-8 rounded-full border-2 ${isC ? 'bg-green-500' : 'border-white/20'}"></button>
+                            <input type="text" value="${opt}" oninput="quiz.updateEditorOption(${idx}, this.value)" placeholder="Option ${idx+1}" class="flex-grow bg-transparent text-sm">
+                        </div>`;
+                    });
+                }
+            }
+        }
+
+        setEditorRound(r) { this.editor.round = r; this.editor.question = 0; this.renderEditor(); }
+        setEditorQuestion(q) { this.editor.question = q; this.renderEditor(); }
+        updateScriptData() { this.state.questions.moderatorScript = document.getElementById('edit-script-text').value; this.save(); }
+        updateQuestionData() {
+            const q = this.state.questions.data[this.editor.round][this.editor.question];
+            q.text = document.getElementById('edit-text').value;
+            q.reason = document.getElementById('edit-reason').value;
+            q.image = document.getElementById('edit-image-url').value;
+            this.save();
+        }
+        updateEditorOption(idx, val) { this.state.questions.data[this.editor.round][this.editor.question].options[idx] = val; this.save(); }
+        setEditorAnswer(idx) { this.state.questions.data[this.editor.round][this.editor.question].answer = idx; this.save(); this.renderEditor(); }
+        addEditorChoice() {
+            const q = this.state.questions.data[this.editor.round][this.editor.question];
+            if (q.options.length < 8) {
+                q.options.push(`New Item ${q.options.length+1}`);
+                if (Array.isArray(q.answer)) q.answer = q.options.map((_, i) => i);
+                this.save(); this.renderEditor();
+            }
+        }
+        removeEditorChoice(idx) {
+            const q = this.state.questions.data[this.editor.round][this.editor.question];
+            if (q.options.length > 2) {
+                q.options.splice(idx, 1);
+                if (Array.isArray(q.answer)) q.answer = q.options.map((_, i) => i);
+                this.save(); this.renderEditor();
+            }
+        }
+        nextEditorQuestion() {
+            const batch = this.state.questions.data[this.editor.round];
+            if (this.editor.question < batch.length - 1) { this.editor.question++; this.renderEditor(); }
+            else if (this.editor.round < this.state.questions.config.rounds.length - 1) { this.setEditorRound(this.editor.round + 1); }
+        }
+        prevEditorQuestion() {
+            if (this.editor.question > 0) { this.editor.question--; this.renderEditor(); }
+            else if (this.editor.round > 0) {
+                this.editor.round--;
+                this.editor.question = this.state.questions.data[this.editor.round].length - 1;
+                this.renderEditor();
+            }
+        }
+        handleEditorImage(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                document.getElementById('edit-image-url').value = url;
+                this.updateQuestionData();
+            }
+        }
+        downloadJson() {
+            const blob = new Blob([JSON.stringify(this.state.questions, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'custom_quiz_show.json';
+            a.click();
+        }
+
+        startInstructions() {
+            this.state.status = 'instructions';
+            this.save();
+            document.getElementById('script-text').innerText = this.state.questions.moderatorScript;
+            const rulesCont = document.getElementById('rules-content');
+            rulesCont.innerHTML = this.state.questions.config.rounds.map((r, i) => `
+                <div class="flex gap-4 p-3 bg-white/5 rounded-xl border border-white/5 items-center">
+                    <span class="text-amber-500 font-bold">R${i+1}</span>
+                    <div>
+                        <p class="text-[10px] font-black uppercase text-amber-500 leading-none">${r.name}</p>
+                        <p class="text-[9px] text-slate-400 mt-1">${r.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+            this.showScreen('instructions-screen');
+        }
+
+        start() { this.state.status = 'round-intro'; this.save(); this.renderByState(); }
+
+        renderRoundIntro() {
+            const rIdx = this.state.currentRound;
+            const round = this.state.questions.config.rounds[rIdx];
+            document.getElementById('round-title').innerText = `ROUND ${rIdx + 1}`;
+            document.getElementById('round-name-display').innerText = round.name;
+            const cont = document.getElementById('round-rules-container');
+            cont.innerHTML = `
+                <div class="mb-6 p-6 card rounded-2xl bg-amber-500/10 border-amber-500/30 text-center italic text-slate-200">
+                    "${round.desc}"
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="p-3 card rounded-xl border-l-4 border-amber-500 text-[10px] font-black uppercase tracking-widest text-slate-300">▶ Correct: +10 pts</div>
+                    <div class="p-3 card rounded-xl border-l-4 border-amber-500 text-[10px] font-black uppercase tracking-widest text-slate-300">▶ Incorrect: -5 pts</div>
+                </div>
+            `;
+            this.showScreen('round-intro-screen');
+        }
+
+        nextQuestion() {
+            this.state.status = 'playing';
+            this.state.currentTeam = this.state.currentQuestion % this.state.questions.config.numTeams;
+            this.state.activeTeam = this.state.currentTeam;
+            this.state.turnType = 'standard';
+            this.state.answersUsed = [];
+            this.state.currentSorted = [];
+            this.state.selectedChoice = null;
+            
+            const round = this.state.questions.config.rounds[this.state.currentRound];
+            const q = this.state.questions.data[this.state.currentRound][this.state.currentQuestion];
+            
+            if (round.type === 'tf') this.state.shuffledOptions = q.options.map((o, i) => ({ text: o, originalIndex: i }));
+            else this.state.shuffledOptions = this.shuffleArray(q.options.map((o, i) => ({ text: o, originalIndex: i })));
+
+            this.save();
+            this.renderQuestion();
+        }
+
+        renderQuestion() {
+            this.showScreen('quiz-screen');
+            this.renderTeams();
+            this.updateGlobalProgress();
+            
+            const round = this.state.questions.config.rounds[this.state.currentRound];
+            const q = this.state.questions.data[this.state.currentRound][this.state.currentQuestion];
+            const totalQ = this.state.questions.data[this.state.currentRound].length;
+
+            document.getElementById('question-index').innerText = `${round.name}: Q ${this.state.currentQuestion + 1} / ${totalQ}`;
+            document.getElementById('question-text').innerText = q.text;
+            document.getElementById('turn-context').innerText = this.state.turnType.toUpperCase();
+            
+            const canPass = (round.type === 'mcq' && this.state.turnType === 'standard');
+            document.getElementById('pass-btn').classList.toggle('hidden', !canPass);
+            document.getElementById('confirm-btn').classList.add('hidden');
+            
+            const imgCont = document.getElementById('live-pic-container');
+            if (q.image) { imgCont.classList.remove('hidden'); document.getElementById('question-image').src = q.image; }
+            else imgCont.classList.add('hidden');
+
+            const grid = document.getElementById('options-grid');
+            const sortCont = document.getElementById('sorting-container');
+            grid.innerHTML = ''; sortCont.classList.add('hidden');
+
+            if (round.type === 'sort') {
+                sortCont.classList.remove('hidden');
+                this.renderLiveSorting();
+                if (this.state.currentSorted.length === q.options.length) document.getElementById('confirm-btn').classList.remove('hidden');
+            } else {
+                this.state.shuffledOptions.forEach((o) => {
+                    const isU = this.state.answersUsed.includes(o.originalIndex);
+                    const isS = this.state.selectedChoice === o.originalIndex;
+                    const btn = document.createElement('button');
+                    btn.className = `p-6 rounded-2xl border-2 font-bold text-left transition-all ${isU ? 'opacity-20 cursor-default' : (isS ? 'option-selected' : 'bg-white/5 border-white/10')}`;
+                    btn.innerHTML = `<span class="text-amber-500 mr-4">●</span> ${o.text}`;
+                    btn.onclick = () => { if (!isU) { this.state.selectedChoice = o.originalIndex; this.renderQuestion(); } };
+                    grid.appendChild(btn);
+                });
+                if (this.state.selectedChoice !== null) document.getElementById('confirm-btn').classList.remove('hidden');
+            }
+        }
+
+        updateGlobalProgress() {
+            const totalQ = this.state.questions.data.reduce((acc, r) => acc + r.length, 0);
+            if (totalQ === 0) return;
+            let doneQ = 0;
+            for (let i = 0; i < this.state.currentRound; i++) doneQ += this.state.questions.data[i].length;
+            doneQ += this.state.currentQuestion;
+            document.getElementById('global-progress-bar').style.width = `${(doneQ / totalQ) * 100}%`;
+        }
+
+        renderTeams() {
+            const cont = document.getElementById('team-container');
+            cont.innerHTML = '';
+            cont.className = `grid grid-cols-2 md:grid-cols-${Math.min(this.state.questions.config.numTeams, 4)} gap-4 mb-8`;
+            const tpl = document.getElementById('team-card-template').innerHTML;
+            
+            const qpt = this.state.questions.config.rounds[this.state.currentRound].qpt;
+
+            for(let i=0; i<this.state.questions.config.numTeams; i++) {
+                const el = document.createElement('div');
+                el.innerHTML = tpl.replace('{ID}', i+1);
+                const card = el.querySelector('.team-card');
+                card.querySelector('.score-display').innerText = this.state.scores[i];
+                
+                let teamDone = 0;
+                for (let q = 0; q < this.state.currentQuestion; q++) if (q % this.state.questions.config.numTeams === i) teamDone++;
+                card.querySelector('.remaining-q').innerText = `${qpt - teamDone} LEFT`;
+
+                if (this.state.activeTeam === i) {
+                    card.classList.add('team-active');
+                    card.querySelector('.turn-indicator').classList.remove('hidden');
+                }
+                cont.appendChild(card);
+            }
+        }
+
+        renderLiveSorting() {
+            const list = document.getElementById('sorting-list');
+            const preview = document.getElementById('sorting-preview');
+            list.innerHTML = ''; preview.innerHTML = '';
+            this.state.shuffledOptions.forEach((o) => {
+                if (!this.state.currentSorted.includes(o.originalIndex)) {
+                    const btn = document.createElement('button');
+                    btn.className = "p-4 bg-slate-700 rounded-xl font-bold border border-white/10 hover:bg-slate-600";
+                    btn.innerText = o.text;
+                    btn.onclick = () => { this.state.currentSorted.push(o.originalIndex); this.renderQuestion(); };
+                    list.appendChild(btn);
+                }
+            });
+            const q = this.state.questions.data[this.state.currentRound][this.state.currentQuestion];
+            this.state.currentSorted.forEach((idx, i) => {
+                preview.innerHTML += `<div class="bg-amber-600 px-4 py-3 rounded-xl font-bold flex items-center gap-3">
+                    <span class="opacity-50 text-xs">${i+1}</span> <span>${q.options[idx]}</span>
+                    <button onclick="quiz.state.currentSorted.splice(${i},1); quiz.renderQuestion()" class="ml-auto text-xl font-black">×</button>
+                </div>`;
+            });
+        }
+
+        handlePass() { this.state.activeTeam = (this.state.activeTeam + 1) % this.state.questions.config.numTeams; this.state.turnType = 'passed'; this.state.selectedChoice = null; this.save(); this.renderQuestion(); }
+
+        confirmSelection() {
+            const q = this.state.questions.data[this.state.currentRound][this.state.currentQuestion];
+            const isC = this.state.questions.config.rounds[this.state.currentRound].type === 'sort' ? 
+                JSON.stringify(this.state.currentSorted) === JSON.stringify(q.answer) : 
+                this.state.selectedChoice === q.answer;
+            this.processResult(isC, q);
+        }
+
+        processResult(isC, q) {
+            let pts = isC ? (this.state.turnType === 'stolen' ? 5 : 10) : (this.state.turnType === 'standard' ? -5 : 0);
+            this.state.scores[this.state.activeTeam] += pts;
+            this.state.roundScores[this.state.activeTeam] += pts;
+            if (!isC) this.state.wrongCount[this.state.activeTeam]++;
+
+            const round = this.state.questions.config.rounds[this.state.currentRound];
+            if (!isC && this.state.turnType === 'standard' && (round.type === 'mcq')) {
+                this.state.answersUsed.push(this.state.selectedChoice);
+                this.state.activeTeam = (this.state.activeTeam + 1) % this.state.questions.config.numTeams;
+                this.state.turnType = 'stolen';
+                this.state.selectedChoice = null;
+                this.save(); this.renderQuestion();
+            } else {
+                let sol = round.type === 'sort' ? q.answer.map((v, i) => `${i+1}: ${q.options[v]}`).join(' → ') : q.options[q.answer];
+                this.showFeedback(isC, pts, q.reason, sol);
+            }
+        }
+
+        showFeedback(isC, pts, reason, sol) {
+            const modal = document.getElementById('feedback-modal');
+            document.getElementById('feedback-icon').innerText = isC ? "✅" : "❌";
+            const status = document.getElementById('feedback-status');
+            status.innerText = isC ? "Correct" : "Incorrect";
+            status.className = `text-5xl font-black mb-2 uppercase ${isC ? 'text-green-500' : 'text-red-500'}`;
+            document.getElementById('feedback-points').innerText = `${pts >= 0 ? '+' : ''}${pts} Points`;
+            document.getElementById('correct-reveal-box').classList.toggle('hidden', isC);
+            document.getElementById('correct-answer-text').innerText = sol;
+            const exp = document.getElementById('explanation-box');
+            exp.classList.toggle('hidden', !reason);
+            document.getElementById('feedback-reason').innerText = reason;
+            modal.classList.remove('hidden');
+        }
+
+        closeFeedback() {
+            document.getElementById('feedback-modal').classList.add('hidden');
+            if (++this.state.currentQuestion >= this.state.questions.data[this.state.currentRound].length) this.state.status = 'round-stats';
+            else this.nextQuestion();
+            this.save(); this.renderByState();
+        }
+
+        renderRoundStats() {
+            this.showScreen('round-stats-screen');
+            const cont = document.getElementById('round-scores-container');
+            cont.innerHTML = '';
+            cont.className = `grid grid-cols-1 md:grid-cols-${Math.min(this.state.questions.config.numTeams, 4)} gap-6 mb-12`;
+            for(let i=0; i<this.state.questions.config.numTeams; i++) {
+                cont.innerHTML += `<div class="card p-6 rounded-2xl text-center border-b-4 border-amber-500 shadow-xl">
+                    <div class="text-xs font-black text-slate-400 mb-2">TEAM ${i+1}</div>
+                    <div class="text-sm text-slate-300">Round: ${this.state.roundScores[i]}</div>
+                    <div class="text-3xl font-black text-amber-500 mt-2">${this.state.scores[i]}</div>
+                </div>`;
+            }
+            const btn = document.getElementById('next-round-btn');
+            if (this.state.currentRound >= this.state.questions.config.rounds.length - 1) {
+                btn.innerText = "Final Leaderboard";
+                btn.onclick = () => { this.state.status = 'finished'; this.save(); this.renderWinner(); };
+            } else {
+                btn.innerText = "Next Round";
+                btn.onclick = () => { this.state.currentRound++; this.state.currentQuestion = 0; this.state.roundScores = new Array(this.state.questions.config.numTeams).fill(0); this.state.status = 'round-intro'; this.save(); this.renderByState(); };
+            }
+        }
+
+        renderWinner() {
+            this.showScreen('winner-screen');
+            const data = this.state.scores.map((s, i) => ({ id: i + 1, score: s, errors: this.state.wrongCount[i] })).sort((a,b) => b.score - a.score || a.errors - b.errors);
+            document.getElementById('winner-team').innerText = `TEAM ${data[0].id}`;
+            document.getElementById('final-leaderboard').innerHTML = data.map((t, r) => `
+                <div class="flex justify-between items-center p-5 bg-white/5 rounded-2xl border border-white/10">
+                    <span class="font-bold text-slate-400">#${r+1} TEAM ${t.id}</span>
+                    <div class="text-right"><span class="text-3xl font-black text-white">${t.score}</span> <span class="text-[10px] text-slate-500 uppercase">${t.errors} Err</span></div>
+                </div>`).join('');
+        }
+
+        toggleFullscreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+
+        renderByState() {
+            if (this.state.status === 'instructions') this.startInstructions();
+            else if (this.state.status === 'round-intro') this.renderRoundIntro();
+            else if (this.state.status === 'playing') this.renderQuestion();
+            else if (this.state.status === 'round-stats') this.renderRoundStats();
+            else if (this.state.status === 'finished') this.renderWinner();
+            else this.showScreen('start-screen');
+        }
+    }
+    const quiz = new QuizApp();
+</script>
+</body>
+</html>
